@@ -2,7 +2,8 @@
 
 const storageKey = `simple-todo:v1:${new URL("./", location.href).pathname}`;
 const weekday = ["일", "월", "화", "수", "목", "금", "토"];
-const emptyData = { days: {}, months: {}, note: "", fontSize: 10 };
+const defaultThemeColor = "#4438ad";
+const emptyData = { days: {}, months: {}, note: "", fontSize: 10, themeColor: defaultThemeColor };
 const byId = (id) => document.getElementById(id);
 const dialog = byId("editor");
 const form = byId("editor-form");
@@ -25,8 +26,7 @@ const iconPaths = {
   note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6M8 13h8m-8 4h5"/>',
   edit: '<path d="m15.5 5.5 3 3M5 19l1-4 10-10a2.1 2.1 0 0 1 3 3L9 18z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  check: '<path d="m5 12 4 4L19 6"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>'
 };
 
 function icon(name) {
@@ -117,7 +117,8 @@ function readData() {
     const saved = JSON.parse(raw);
     if (!saved || !saved.days || !saved.months || typeof saved.note !== "string") throw new Error();
     const fontSize = Number.isInteger(saved.fontSize) && saved.fontSize >= 10 && saved.fontSize <= 24 ? saved.fontSize : 10;
-    return { ...saved, fontSize };
+    const themeColor = /^#[0-9a-f]{6}$/i.test(saved.themeColor) ? saved.themeColor : defaultThemeColor;
+    return { ...saved, fontSize, themeColor };
   } catch {
     storageUnreadable = true;
     notify("저장된 일정을 열 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
@@ -143,19 +144,9 @@ function commit(next) {
   }
 }
 
-function updateProgress() {
-  const items = plans("days", calendar.todayKey);
-  const done = items.filter((item) => item.done).length;
-  byId("progress-text").textContent = `${done} / ${items.length}`;
-  byId("progress-meter").max = items.length || 1;
-  byId("progress-meter").value = done;
-}
-
 function updateItemButton(node, item) {
   node.setAttribute("aria-pressed", String(item.done));
-  node.replaceChildren();
-  if (item.done) node.append(icon("check"));
-  node.append(el("span", "", item.title));
+  node.textContent = item.title;
 }
 
 function planRow(bucket, key, suffix) {
@@ -179,7 +170,6 @@ function planRow(bucket, key, suffix) {
       const nextList = list.map((entry, position) => position === index ? nextItem : entry);
       if (commit({ ...data, [bucket]: { ...data[bucket], [key]: nextList } })) {
         updateItemButton(event.currentTarget, nextItem);
-        updateProgress();
       }
     });
     updateItemButton(task, item);
@@ -227,7 +217,6 @@ function renderPlanner() {
 
   byId("note-preview").textContent = data.note || "메모 추가";
   byId("edit-note").classList.toggle("has-note", Boolean(data.note));
-  updateProgress();
 }
 
 function renderHistory() {
@@ -265,6 +254,7 @@ function render() {
   const current = calendar.today;
   byId("banner-date").textContent = `${current.getFullYear()}년 ${current.getMonth() + 1}월 ${current.getDate()}일 ${weekday[current.getDay()]}요일`;
   document.documentElement.style.setProperty("--task-size", `${data.fontSize / 12}rem`);
+  document.documentElement.style.setProperty("--theme-color", data.themeColor);
   renderPlanner();
   renderHistory();
 }
@@ -275,7 +265,6 @@ function switchTab(next) {
   const planner = tab === "planner";
   schedule.hidden = !planner;
   history.hidden = planner;
-  byId("progress").hidden = !planner;
   byId("page-title").textContent = planner ? "일정" : "지난 일정";
   document.querySelectorAll("[data-tab]").forEach((node) => {
     if (node.dataset.tab === tab) node.setAttribute("aria-current", "page");
@@ -317,7 +306,21 @@ function openEditor(details, trigger) {
     };
     field.addEventListener("input", updatePreview);
     updatePreview();
-    content.replaceChildren(label, field, preview);
+    const themeLabel = el("label", "theme-label", "테마 색상");
+    const themeField = el("input");
+    themeField.id = "theme-color-field";
+    themeField.type = "color";
+    themeField.value = data.themeColor;
+    themeLabel.htmlFor = themeField.id;
+    const themeValue = el("output", "theme-value", themeField.value.toUpperCase());
+    themeValue.setAttribute("for", themeField.id);
+    themeField.addEventListener("input", () => {
+      themeValue.value = themeField.value.toUpperCase();
+      document.documentElement.style.setProperty("--theme-color", themeField.value);
+    });
+    const colorControls = el("div", "theme-color-controls");
+    colorControls.append(themeField, themeValue);
+    content.replaceChildren(label, field, preview, themeLabel, colorControls);
   }
   if (details.kind !== "settings") {
     content.replaceChildren(label, field);
@@ -350,6 +353,7 @@ function saveEditor(event) {
     next.note = field.value.trim();
   } else {
     next.fontSize = Number(field.value);
+    next.themeColor = byId("theme-color-field").value;
   }
   if (!commit(next)) return;
   render();
@@ -366,6 +370,7 @@ function refreshDate() {
 
 dialog.setAttribute("aria-labelledby", "editor-title");
 dialog.addEventListener("close", () => {
+  document.documentElement.style.setProperty("--theme-color", data.themeColor);
   refreshDate();
   if (editorTrigger?.isConnected) editorTrigger.focus({ preventScroll: true });
 });
