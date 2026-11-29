@@ -1,16 +1,6 @@
 # Simple ToDo 웹앱
 
-iPhone Safari와 데스크톱 브라우저에서 사용할 수 있는 일정 앱입니다. HTML, CSS, JavaScript만으로 구성되어 별도의 빌드 과정이 없습니다.
-
-## GitHub Pages에 올리기
-
-1. 압축을 푼 뒤 GitHub에서 공개 저장소를 만듭니다. 저장소 이름은 예를 들어 `simple-todo`로 지정할 수 있습니다.
-2. 저장소의 **Add file → Upload files**에서 ZIP 안의 파일들을 업로드합니다. 저장소 첫 화면에 `index.html`이 바로 보여야 하고, 아이콘은 `icons/` 폴더 안에 두어야 합니다. `.nojekyll` 파일은 압축을 푼 뒤 Finder에서 **⌘⇧.**을 누르면 볼 수 있습니다. 업로드가 끝나면 **Commit changes**를 누릅니다.
-3. 저장소의 **Settings → Pages**를 열고 **Source**를 **Deploy from a branch**로 선택합니다.
-4. **Branch** 설정에서 **main**과 **/(root)**를 고른 뒤 **Save**를 누릅니다.
-5. 같은 화면에 **Visit site**가 나타나면 해당 주소를 공유합니다. 일반적인 프로젝트 주소는 `https://사용자명.github.io/저장소명/`입니다.
-
-[GitHub Pages 공식 설정 안내](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+iPhone Safari와 데스크톱 브라우저에서 사용할 수 있는 일정 앱입니다.
 
 ## iPhone에서 열기
 
