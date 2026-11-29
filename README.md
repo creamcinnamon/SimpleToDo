@@ -1,2 +1,32 @@
-# SimpleToDo
-Memo Style Simple Daily Planner
+# Simple ToDo 웹앱
+
+iPhone Safari와 데스크톱 브라우저에서 사용할 수 있는 일정 앱입니다. HTML, CSS, JavaScript만으로 구성되어 별도의 빌드 과정이 없습니다.
+
+## GitHub Pages에 올리기
+
+1. 압축을 푼 뒤 GitHub에서 공개 저장소를 만듭니다. 저장소 이름은 예를 들어 `simple-todo`로 지정할 수 있습니다.
+2. 저장소의 **Add file → Upload files**에서 ZIP 안의 파일들을 업로드합니다. 저장소 첫 화면에 `index.html`이 바로 보여야 하고, 아이콘은 `icons/` 폴더 안에 두어야 합니다. `.nojekyll` 파일은 압축을 푼 뒤 Finder에서 **⌘⇧.**을 누르면 볼 수 있습니다. 업로드가 끝나면 **Commit changes**를 누릅니다.
+3. 저장소의 **Settings → Pages**를 열고 **Source**를 **Deploy from a branch**로 선택합니다.
+4. **Branch** 설정에서 **main**과 **/(root)**를 고른 뒤 **Save**를 누릅니다.
+5. 같은 화면에 **Visit site**가 나타나면 해당 주소를 공유합니다. 일반적인 프로젝트 주소는 `https://사용자명.github.io/저장소명/`입니다.
+
+[GitHub Pages 공식 설정 안내](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+## iPhone에서 열기
+
+Safari에서 배포 주소를 열고 **공유 → 홈 화면에 추가 → 추가**를 누릅니다. **웹 앱으로 열기** 옵션이 보이면 켜세요. 홈 화면 아이콘에서 앱을 열 수 있습니다. 온라인 상태에서 앱을 열어 파일이 캐시되면 오프라인에서도 사용할 수 있습니다.
+
+[Apple 홈 화면 웹 앱 안내](https://support.apple.com/guide/iphone/iphea86e5236/ios)
+
+## 사용법
+
+- 날짜나 월, 또는 해당 줄의 **+** 버튼을 눌러 편집합니다. `수영, 점심, 장보기`처럼 쉼표로 구분해 입력한 뒤 **저장** 또는 키보드의 **완료**를 누르세요. 지운 항목은 저장할 때 제거됩니다.
+- 일정 이름을 누르면 완료 표시가 켜지고 다시 누르면 해제됩니다. 자유 메모를 눌러 여러 줄을 작성할 수 있습니다.
+- 날짜별 일정은 어제부터 다음 달 말까지 표시합니다. 이후의 10개월은 월별 계획에서 볼 수 있습니다. 해당 월이 가까워지면 날짜별 화면의 월 제목에서 기존 월별 계획을 편집할 수 있습니다.
+- 그저께 이전에 기록한 일정은 **지난 일정** 탭에서 월별로 펼칠 수 있습니다. **설정**에서 일정 글자 크기를 10–24pt로 바꿀 수 있습니다.
+
+일정과 메모는 브라우저의 로컬 저장 공간에 보관합니다. 링크를 받은 사람은 각자 빈 일정으로 시작하며, 기기 간 동기화는 제공하지 않습니다. Safari 탭과 홈 화면 웹앱은 환경에 따라 저장 공간이 달라질 수 있으므로, 홈 화면에서 쓸 계획이라면 아이콘을 먼저 추가한 뒤 일정을 입력하세요.
+
+## Mac에서 로컬로 열기
+
+`index.html`을 브라우저에서 열면 화면을 볼 수 있습니다. 저장과 오프라인 동작까지 확인하려면 파일이 있는 폴더에서 `python3 -m http.server 8000`을 실행한 뒤 브라우저에서 `http://localhost:8000/`을 여세요.
