@@ -33,17 +33,38 @@
 
       <section id="planner" aria-label="일정">
         <div class="quick-links" aria-label="일정 바로가기">
-          <button type="button" class="quick-today" id="go-today"><span data-icon="target"></span>오늘</button>
-          <a href="#note"><span data-icon="note"></span>자유 메모</a>
-          <a href="#future"><span data-icon="calendar"></span>월별 계획</a>
+        <button type="button" class="quick-today" id="go-today" aria-label="오늘" title="오늘">
+          <span data-icon="target"></span>
+        </button>
+        <a href="#note" aria-label="메모" title="메모">
+          <span data-icon="note"></span>
+        </a>
+        <a href="#future" aria-label="향후 일정" title="향후 일정">
+          <span data-icon="calendar"></span>
+        </a>
         </div>
         <div id="daily"></div>
         <section class="extra-section" id="note" aria-labelledby="note-heading">
-          <h2 id="note-heading">자유 메모</h2>
-          <button type="button" class="note-card" id="edit-note"><span id="note-preview"></span><span data-icon="edit"></span></button>
+          <h2 id="note-heading">메모</h2>
+          <div class="note-card">
+            <div class="note-body">
+              <div id="note-preview"></div>
+              <textarea class="inline-input" id="note-input" placeholder="메모를 입력하세요" aria-label="메모 내용" hidden></textarea>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="inline-button" id="edit-note" aria-label="메모 편집">
+                <span data-icon="edit"></span>
+              </button>
+              <button type="button" class="inline-button" id="save-note" aria-label="메모 저장" hidden>
+                <span data-icon="check"></span>
+              </button>
+              <button type="button" class="inline-button" id="cancel-note" aria-label="편집 취소" hidden>
+                <span data-icon="close"></span>
+              </button>
+            </div>
+          </div>
         </section>
-        <section class="extra-section" id="future" aria-labelledby="future-heading">
-          <h2 id="future-heading">월별 계획</h2>
+        <section class="extra-section" id="future" aria-label="향후 일정">
           <div id="monthly"></div>
         </section>
       </section>

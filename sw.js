@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = `simple-todo:${self.registration.scope}:`;
-const cacheName = cachePrefix + "3";
+const cacheName = cachePrefix + "4";
 const assets = [
   "./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"

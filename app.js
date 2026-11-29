@@ -3,7 +3,7 @@
 const storageKey = `simple-todo:v1:${new URL("./", location.href).pathname}`;
 const weekday = ["일", "월", "화", "수", "목", "금", "토"];
 const defaultThemeColor = "#4438ad";
-const emptyData = { days: {}, months: {}, note: "", fontSize: 10, themeColor: defaultThemeColor };
+const emptyData = { days: {}, months: {}, note: "", fontSize: 100, themeColor: defaultThemeColor };
 const byId = (id) => document.getElementById(id);
 const dialog = byId("editor");
 const form = byId("editor-form");
@@ -11,7 +11,6 @@ const schedule = byId("planner");
 const history = byId("history");
 const expanded = new Set();
 let data = emptyData;
-let selection;
 let editorTrigger;
 let tab = "planner";
 let calendar;
@@ -26,7 +25,7 @@ const iconPaths = {
   note: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zm0 0v6h6M8 13h8m-8 4h5"/>',
   edit: '<path d="m15.5 5.5 3 3M5 19l1-4 10-10a2.1 2.1 0 0 1 3 3L9 18z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  check: '<path d="m5 12 4 4L19 6"/>',
 };
 
 function icon(name) {
@@ -116,12 +115,12 @@ function readData() {
     if (raw === null) return emptyData;
     const saved = JSON.parse(raw);
     if (!saved || !saved.days || !saved.months || typeof saved.note !== "string") throw new Error();
-    const fontSize = Number.isInteger(saved.fontSize) && saved.fontSize >= 10 && saved.fontSize <= 24 ? saved.fontSize : 10;
+    const fontSize = Number.isInteger(saved.fontSize) && saved.fontSize >= 80 && saved.fontSize <= 150 ? saved.fontSize : 100;
     const themeColor = /^#[0-9a-f]{6}$/i.test(saved.themeColor) ? saved.themeColor : defaultThemeColor;
     return { ...saved, fontSize, themeColor };
   } catch {
     storageUnreadable = true;
-    notify("저장된 일정을 열 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
+    notify("저장된 일정을 열 수 없습니다. 브라우저 저장 공간을 확인해 주세요.");
     return emptyData;
   }
 }
@@ -133,7 +132,7 @@ function commit(next) {
     data = next;
     return true;
   } catch {
-    const message = "저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.";
+    const message = "저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.";
     if (dialog.open) {
       byId("form-error").textContent = message;
       byId("form-error").hidden = false;
@@ -149,50 +148,205 @@ function updateItemButton(node, item) {
   node.textContent = item.title;
 }
 
+let activePlanCancel = null;
+
 function planRow(bucket, key, suffix) {
-  const monthly = bucket === "months";
-  const today = key === calendar.todayKey;
-  const row = el("div", `plan-row ${monthly ? "month-row" : ""} ${today ? "today-row" : ""}`);
-  row.id = `row-${key}`;
-  const title = monthly ? monthLabel(key, true) : fullDayLabel(key);
-  const edit = (event) => openEditor({ kind: "plans", bucket, key, title }, event.currentTarget);
-  const date = button("date-button", monthly ? monthLabel(key) : dayLabel(key), edit);
-  date.setAttribute("aria-label", `${title}${today ? ", 오늘" : ""} 일정 편집`);
-  if (today) date.setAttribute("aria-current", "date");
-  if (suffix) date.append(el("small", "", suffix));
+    const monthly = bucket === "months";
+    const today = key === calendar.todayKey;
 
-  const items = el("div", "items");
-  for (const [index, item] of plans(bucket, key).entries()) {
-    const task = button("item", "", (event) => {
-      const list = plans(bucket, key);
-      if (!list[index]) return;
-      const nextItem = { ...list[index], done: !list[index].done };
-      const nextList = list.map((entry, position) => position === index ? nextItem : entry);
-      if (commit({ ...data, [bucket]: { ...data[bucket], [key]: nextList } })) {
-        updateItemButton(event.currentTarget, nextItem);
-      }
+    const row = el(
+        "div",
+        `plan-row ${monthly ? "month-row" : ""} ${today ? "today-row" : ""}`
+    );
+
+    row.id = `row-${key}`;
+
+    const title = monthly
+        ? monthLabel(key, true)
+        : fullDayLabel(key);
+
+    const dateArea = el("div", "date-area");
+
+    const date = button(
+        "date-button",
+        monthly ? monthLabel(key) : dayLabel(key),
+        startEditing
+    );
+
+    date.setAttribute("aria-label", `${title} 일정 편집`);
+
+    if (today) {
+        date.setAttribute("aria-current", "date");
+    }
+
+    if (suffix) {
+        date.append(el("small", "", suffix));
+    }
+
+    dateArea.append(date);
+
+    const items = el("div", "items");
+
+    // 평상시 일정 표시
+    for (const [index, item] of plans(bucket, key).entries()) {
+        const task = button("item", "", event => {
+            const list = plans(bucket, key);
+
+            if (!list[index]) return;
+
+            const nextItem = {
+                ...list[index],
+                done: !list[index].done
+            };
+
+            const nextList = list.map((entry, position) =>
+                position === index ? nextItem : entry
+            );
+
+            if (commit({
+                ...data,
+                [bucket]: {
+                    ...data[bucket],
+                    [key]: nextList
+                }
+            })) {
+                updateItemButton(
+                    event.currentTarget,
+                    nextItem
+                );
+            }
+        });
+
+        updateItemButton(task, item);
+        items.append(task);
+    }
+
+    row.append(dateArea, items);
+
+// 일정 편집 시작
+function startEditing() {
+    if (row.classList.contains("editing")) return;
+    if (activePlanCancel) activePlanCancel();
+
+    row.classList.add("editing");
+
+    const editor = el("textarea", "inline-input plan-editor");
+
+    editor.value = plans(bucket, key)
+        .map(item => item.title)
+        .join(", ");
+
+    editor.placeholder = "아침, 점심, 저녁";
+    editor.setAttribute("aria-label", "일정 목록");
+
+    const actions = el("div", "inline-actions");
+
+    // 저장 버튼
+    const save = button("inline-button", "", saveEditing);
+    save.append(icon("check"));
+    save.setAttribute("aria-label", "일정 저장");
+
+    // 취소 버튼
+    const cancel = button("inline-button", "", cancelEditing);
+    cancel.append(icon("close"));
+    cancel.setAttribute("aria-label", "편집 취소");
+
+    actions.append(save, cancel);
+    dateArea.append(actions);
+
+    items.hidden = true;
+    row.append(editor);
+
+    activePlanCancel = cancelEditing;
+
+    // 입력란 높이 자동 조정
+    function resizeEditor() {
+        editor.style.height = "auto";
+        editor.style.height = `${
+            editor.scrollHeight + editor.offsetHeight - editor.clientHeight
+        }px`;
+    }
+
+    editor.addEventListener("input", resizeEditor);
+
+    editor.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            saveEditing();
+        }
     });
-    updateItemButton(task, item);
-    items.append(task);
-  }
 
-  const add = button("add-button", "", edit);
-  add.setAttribute("aria-label", `${title} 일정 추가 또는 수정`);
-  add.append(icon("plus"));
-  row.append(date, items, add);
-  return row;
+    resizeEditor();
+    editor.focus();
+
+    // 일정 저장
+    function saveEditing() {
+        const previous = new Map();
+
+        for (const item of plans(bucket, key)) {
+            if (!previous.has(item.title)) {
+                previous.set(item.title, []);
+            }
+
+            previous.get(item.title).push(item);
+        }
+
+        const list = editor.value
+            .split(/[,，]/)
+            .map(title => title.trim())
+            .filter(Boolean)
+            .map(title =>
+                previous.get(title)?.shift() ||
+                { title, done: false }
+            );
+
+        const next = {
+            ...data,
+            [bucket]: {
+                ...data[bucket]
+            }
+        };
+
+        if (list.length) {
+            next[bucket][key] = list;
+        } else {
+            delete next[bucket][key];
+        }
+
+        if (commit(next)) {
+            activePlanCancel = null;
+            render();
+
+            byId(`row-${key}`)
+                ?.querySelector(".date-button")
+                ?.focus({ preventScroll: true });
+        }
+    }
+
+    // 일정 편집 취소
+    function cancelEditing() {
+        row.classList.remove("editing");
+
+        editor.remove();
+        actions.remove();
+
+        items.hidden = false;
+        activePlanCancel = null;
+    }
+  }
+    return row;
 }
 
 function renderPlanner() {
   const daily = document.createDocumentFragment();
   for (const [key, days] of calendar.groups) {
-    if (days[0].key.endsWith("-01-01")) daily.append(el("p", "year-marker", key.slice(0, 4) + "년"));
+    if (days[0].key.endsWith("-01-01")) daily.append(el("h2", "year-marker", key.slice(0, 4) + "년"));
     const card = el("section", "month-card");
     card.setAttribute("aria-label", monthLabel(key, true));
     card.append(planRow("months", key, ""));
     for (const day of days) {
       if (day.weekday === 1) {
-        const divider = el("div", "week-marker", "-");
+        const divider = el("div", "week-marker");
         divider.setAttribute("aria-hidden", "true");
         card.append(divider);
       }
@@ -207,7 +361,7 @@ function renderPlanner() {
   for (const [index, key] of calendar.future.entries()) {
     if (index === 0 || key.endsWith("-01")) {
       if (index) months.append(card);
-      months.append(el("p", "year-marker", key.slice(0, 4) + "년"));
+      months.append(el("h2", "year-marker", key.slice(0, 4) + "년"));
       card = el("div", "month-card");
     }
     card.append(planRow("months", key, ""));
@@ -216,7 +370,7 @@ function renderPlanner() {
   byId("monthly").replaceChildren(months);
 
   byId("note-preview").textContent = data.note || "메모 추가";
-  byId("edit-note").classList.toggle("has-note", Boolean(data.note));
+  byId("note-preview").classList.toggle("has-note", Boolean(data.note));
 }
 
 function renderHistory() {
@@ -251,9 +405,11 @@ function renderHistory() {
 }
 
 function render() {
+  if (activePlanCancel) activePlanCancel();
   const current = calendar.today;
   byId("banner-date").textContent = `${current.getFullYear()}년 ${current.getMonth() + 1}월 ${current.getDate()}일 ${weekday[current.getDay()]}요일`;
-  document.documentElement.style.setProperty("--task-size", `${data.fontSize / 12}rem`);
+  document.documentElement.style.setProperty("--font-scale", `${data.fontSize}%`);
+  document.documentElement.style.setProperty("--font-ratio", data.fontSize / 100);
   document.documentElement.style.setProperty("--theme-color", data.themeColor);
   renderPlanner();
   renderHistory();
@@ -261,6 +417,7 @@ function render() {
 
 function switchTab(next) {
   if (next === tab) return;
+  if (activePlanCancel) activePlanCancel();
   tab = next;
   const planner = tab === "planner";
   schedule.hidden = !planner;
@@ -274,39 +431,29 @@ function switchTab(next) {
 }
 
 function openEditor(details, trigger) {
-  selection = details;
-  editorTrigger = trigger;
-  const content = byId("editor-content");
-  const field = el(details.kind === "note" ? "textarea" : "input");
-  field.id = "editor-field";
-  const label = el("label");
-  label.htmlFor = field.id;
-  let hint;
-  if (details.kind === "plans") {
-    label.textContent = "일정 목록";
-    field.value = plans(details.bucket, details.key).map((item) => item.title).join(", ");
-    field.placeholder = "수영, 점심, 장보기";
-    field.enterKeyHint = "done";
-    hint = "쉼표로 항목을 나눠요. 항목을 지우고 저장하면 목록에서도 삭제돼요.";
-  } else if (details.kind === "note") {
-    label.textContent = "메모";
-    field.value = data.note;
-    field.placeholder = "메모를 입력하세요";
-  } else {
-    label.textContent = "일정 글자 크기";
+    editorTrigger = trigger;
+    const content = byId("editor-content");
+    const field = el("input");
+    field.id = "editor-field";
+    const label = el("label");
+    label.htmlFor = field.id;
+    label.textContent = "전체 글자 크기";
     field.type = "range";
-    field.min = "10";
-    field.max = "24";
+    field.min = "80";
+    field.max = "150";
+    field.step = "5";
     field.value = String(data.fontSize);
     const preview = el("p", "hint");
     const updatePreview = () => {
-      preview.textContent = `${field.value}pt · 수영, 점심, 장보기`;
-      preview.style.fontSize = `${Number(field.value) / 12}rem`;
-      field.setAttribute("aria-valuetext", `${field.value}포인트`);
+        preview.textContent =
+            `${field.value}%`;
+        document.documentElement.style.setProperty("--font-scale", `${field.value}%`);
+        document.documentElement.style.setProperty("--font-ratio", Number(field.value) / 100);
+        field.setAttribute( "aria-valuetext", `${field.value}퍼센트`);
     };
     field.addEventListener("input", updatePreview);
     updatePreview();
-    const themeLabel = el("label", "theme-label", "테마 색상");
+    const themeLabel = el( "label", "theme-label", "테마 색상");
     const themeField = el("input");
     themeField.id = "theme-color-field";
     themeField.type = "color";
@@ -315,50 +462,36 @@ function openEditor(details, trigger) {
     const themeValue = el("output", "theme-value", themeField.value.toUpperCase());
     themeValue.setAttribute("for", themeField.id);
     themeField.addEventListener("input", () => {
-      themeValue.value = themeField.value.toUpperCase();
-      document.documentElement.style.setProperty("--theme-color", themeField.value);
+        themeValue.value =
+            themeField.value.toUpperCase();
+        document.documentElement.style.setProperty("--theme-color", themeField.value);
     });
     const colorControls = el("div", "theme-color-controls");
     colorControls.append(themeField, themeValue);
-    content.replaceChildren(label, field, preview, themeLabel, colorControls);
-  }
-  if (details.kind !== "settings") {
-    content.replaceChildren(label, field);
-    if (hint) content.append(el("p", "hint", hint));
-  }
-
-  byId("editor-title").textContent = details.title;
-  byId("form-error").hidden = true;
-  dialog.showModal();
-  field.focus();
+    content.replaceChildren(
+        label,
+        field,
+        preview,
+        themeLabel,
+        colorControls
+    );
+    byId("editor-title").textContent = details.title;
+    byId("form-error").hidden = true;
+    dialog.showModal();
+    field.focus();
 }
 
 function saveEditor(event) {
-  event.preventDefault();
-  const field = byId("editor-field");
-  const { kind, bucket, key } = selection;
-  let next = { ...data };
-  if (kind === "plans") {
-    const previous = new Map();
-    for (const item of plans(bucket, key)) {
-      if (!previous.has(item.title)) previous.set(item.title, []);
-      previous.get(item.title).push(item);
-    }
-    const list = field.value.split(/[,，]/).map((title) => title.trim()).filter(Boolean)
-      .map((title) => previous.get(title)?.shift() || { title, done: false });
-    next[bucket] = { ...data[bucket] };
-    if (list.length) next[bucket][key] = list;
-    else delete next[bucket][key];
-  } else if (kind === "note") {
-    next.note = field.value.trim();
-  } else {
-    next.fontSize = Number(field.value);
-    next.themeColor = byId("theme-color-field").value;
-  }
-  if (!commit(next)) return;
-  render();
-  if (kind === "plans") editorTrigger = byId(`row-${key}`)?.querySelector(".date-button");
-  dialog.close();
+    event.preventDefault();
+    const field = byId("editor-field");
+    const next = {
+        ...data,
+        fontSize: Number(field.value),
+        themeColor: byId("theme-color-field").value
+    };
+    if (!commit(next)) return;
+    render();
+    dialog.close();
 }
 
 function refreshDate() {
@@ -370,14 +503,74 @@ function refreshDate() {
 
 dialog.setAttribute("aria-labelledby", "editor-title");
 dialog.addEventListener("close", () => {
-  document.documentElement.style.setProperty("--theme-color", data.themeColor);
-  refreshDate();
-  if (editorTrigger?.isConnected) editorTrigger.focus({ preventScroll: true });
+    document.documentElement.style.setProperty("--theme-color", data.themeColor);
+    document.documentElement.style.setProperty("--font-scale", `${data.fontSize}%`);
+    document.documentElement.style.setProperty("--font-ratio", data.fontSize / 100);
+    refreshDate();
+    if (editorTrigger?.isConnected) editorTrigger.focus({ preventScroll: true });
 });
 byId("close-editor").addEventListener("click", () => dialog.close());
 byId("cancel").addEventListener("click", () => dialog.close());
 byId("settings").addEventListener("click", (event) => openEditor({ kind: "settings", title: "설정" }, event.currentTarget));
-byId("edit-note").addEventListener("click", (event) => openEditor({ kind: "note", title: "자유 메모" }, event.currentTarget));
+
+const noteInput = byId("note-input");
+const notePreview = byId("note-preview");
+const editNote = byId("edit-note");
+const saveNote = byId("save-note");
+const cancelNote = byId("cancel-note");
+
+function resizeNote() {
+    noteInput.style.height = "auto";
+    noteInput.style.height = `${noteInput.scrollHeight}px`;
+}
+
+function setNoteEditing(editing) {
+    notePreview.hidden = editing;
+    noteInput.hidden = !editing;
+
+    editNote.hidden = editing;
+    saveNote.hidden = !editing;
+    cancelNote.hidden = !editing;
+
+    if (editing) {
+        noteInput.value = data.note;
+        resizeNote();
+        noteInput.focus();
+    } else {
+        editNote.focus({ preventScroll: true });
+    }
+}
+
+editNote.addEventListener("click", () => {
+    setNoteEditing(true);
+});
+
+saveNote.addEventListener("click", () => {
+    const next = {
+        ...data,
+        note: noteInput.value.trim()
+    };
+
+    if (commit(next)) {
+        notePreview.textContent = data.note || "메모 추가";
+        notePreview.classList.toggle(
+            "has-note",
+            Boolean(data.note)
+        );
+
+        setNoteEditing(false);
+    }
+});
+
+cancelNote.addEventListener("click", () => {
+    setNoteEditing(false);
+});
+
+noteInput.addEventListener("input", resizeNote);
+
+window.addEventListener("resize", () => {
+    if (!noteInput.hidden) resizeNote();
+});
 byId("go-today").addEventListener("click", () => {
   const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   byId(`row-${calendar.todayKey}`)?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
