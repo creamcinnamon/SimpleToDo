@@ -10,6 +10,7 @@ const form = byId("editor-form");
 const schedule = byId("planner");
 const history = byId("history");
 const expanded = new Set();
+const collapsedMonths = new Map();
 let data = emptyData;
 let editorTrigger;
 let tab = "planner";
@@ -26,6 +27,8 @@ const iconPaths = {
   edit: '<path d="m15.5 5.5 3 3M5 19l1-4 10-10a2.1 2.1 0 0 1 3 3L9 18z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
 };
 
 function icon(name) {
@@ -338,36 +341,119 @@ function startEditing() {
 }
 
 function renderPlanner() {
-  const daily = document.createDocumentFragment();
-  for (const [key, days] of calendar.groups) {
-    if (days[0].key.endsWith("-01-01")) daily.append(el("h2", "year-marker", key.slice(0, 4) + "년"));
-    const card = el("section", "month-card");
-    card.setAttribute("aria-label", monthLabel(key, true));
-    card.append(planRow("months", key, ""));
-    for (const day of days) {
-      if (day.weekday === 1) {
-        const divider = el("div", "week-marker");
-        divider.setAttribute("aria-hidden", "true");
-        card.append(divider);
-      }
-      card.append(planRow("days", day.key, weekday[day.weekday]));
-    }
-    daily.append(card);
-  }
-  byId("daily").replaceChildren(daily);
+    const daily = document.createDocumentFragment();
+    let lastYear = String(calendar.today.getFullYear());
 
+    for (const [key, days] of calendar.groups) {
+      const year = key.slice(0, 4);
+
+      if (year !== lastYear) {
+        daily.append(el("h2", "year-marker", year + "년"));
+        lastYear = year;
+      }
+
+        const card = el("section", "month-card");
+        card.setAttribute("aria-label", monthLabel(key, true));
+
+        const monthRow = planRow("months", key, "");
+
+        const dates = el("div", "month-dates");
+        dates.id = `dates-${key}`;
+
+        // 현재 월만 기본적으로 펼쳐 놓기
+        if (!collapsedMonths.has(key)) {
+            collapsedMonths.set(
+                key,
+                key !== calendar.todayKey.slice(0, 7)
+            );
+        }
+
+        dates.hidden = collapsedMonths.get(key);
+
+        const toggle = button(
+            "month-toggle",
+            "",
+            () => {
+                dates.hidden = !dates.hidden;
+
+                collapsedMonths.set(key, dates.hidden);
+
+                updateToggle();
+            }
+        );
+
+        toggle.setAttribute("aria-controls", dates.id);
+
+        function updateToggle() {
+            toggle.replaceChildren(
+                icon(dates.hidden ? "chevronRight" : "chevronDown")
+            );
+
+            toggle.setAttribute(
+                "aria-expanded",
+                String(!dates.hidden)
+            );
+
+            toggle.setAttribute(
+                "aria-label",
+                dates.hidden ? "날짜별 일정 펼치기" : "날짜별 일정 접기"
+            );
+        }
+
+        updateToggle();
+
+        const monthDateArea = monthRow.querySelector(".date-area");
+        const monthDateButton = monthDateArea.querySelector(".date-button");
+
+        const monthHeading = el("div", "month-heading");
+        monthHeading.append(toggle, monthDateButton);
+        monthDateArea.prepend(monthHeading);
+
+        card.append(monthRow);
+
+        for (const day of days) {
+            if (day.weekday === 1) {
+                const divider = el("div", "week-marker");
+                divider.setAttribute("aria-hidden", "true");
+                dates.append(divider);
+            }
+
+            dates.append(
+                planRow("days", day.key, weekday[day.weekday])
+            );
+        }
+
+        card.append(dates);
+        daily.append(card);
+    }
+
+    byId("daily").replaceChildren(daily);
+  
   const months = document.createDocumentFragment();
   let card = el("div", "month-card");
-  for (const [index, key] of calendar.future.entries()) {
-    if (index === 0 || key.endsWith("-01")) {
-      if (index) months.append(card);
-      months.append(el("h2", "year-marker", key.slice(0, 4) + "년"));
-      card = el("div", "month-card");
-    }
-    card.append(planRow("months", key, ""));
+
+  for (const key of calendar.future) {
+      const year = key.slice(0, 4);
+
+      if (year !== lastYear) {
+        if (card.childElementCount) {
+            months.append(card);
+        }
+
+        months.append(el("h2", "year-marker", year + "년"));
+        card = el("div", "month-card");
+
+        lastYear = year;
+      }
+
+      card.append(planRow("months", key, ""));
   }
-  months.append(card);
-  byId("monthly").replaceChildren(months);
+
+if (card.childElementCount) {
+    months.append(card);
+}
+
+byId("monthly").replaceChildren(months);
 
   byId("note-preview").textContent = data.note || "메모 추가";
   byId("note-preview").classList.toggle("has-note", Boolean(data.note));
@@ -385,7 +471,7 @@ function renderHistory() {
   const result = document.createDocumentFragment();
   if (!groups.size) {
     const empty = el("div", "empty-state");
-    empty.append(icon("archive"), el("h2", "", "지난 일정이 없어요"), el("p", "", "그저께까지의 일정이 이곳에 월별로 모여요."));
+    empty.append(icon("archive"), el("h2", "", "지난 일정이 없습니다"));
     result.append(empty);
   }
   for (const key of [...groups.keys()].sort().reverse()) {
@@ -572,8 +658,20 @@ window.addEventListener("resize", () => {
     if (!noteInput.hidden) resizeNote();
 });
 byId("go-today").addEventListener("click", () => {
-  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  byId(`row-${calendar.todayKey}`)?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    const key = calendar.todayKey.slice(0, 7);
+    const dates = byId(`dates-${key}`);
+    if (dates?.hidden) {
+        byId(`row-${key}`)
+            ?.querySelector(".month-toggle")
+            ?.click();
+    }
+    const smooth = !window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+    byId(`row-${calendar.todayKey}`)?.scrollIntoView({
+        behavior: smooth ? "smooth" : "auto",
+        block: "start"
+    });
 });
 form.addEventListener("submit", saveEditor);
 document.querySelectorAll("[data-tab]").forEach((node) => node.addEventListener("click", () => switchTab(node.dataset.tab)));

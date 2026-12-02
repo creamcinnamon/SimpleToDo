@@ -72,6 +72,12 @@ h2 { font-size: 1.15rem; letter-spacing: -.022em; margin-bottom: 11px; }
 .plan-row:first-child, .week-marker + .plan-row { border-top: 0; }
 .month-row { min-height: 53px; background: #fafbfe; }
 .month-row .date-button { font-weight: 750; }
+.month-heading { display: flex; align-items: center; gap: 2px; }
+.month-toggle { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 24px;
+    padding: 0; border: 0; border-radius: var(--radius-button); background: transparent; color: var(--muted); }
+.month-toggle .icon { width: 14px; height: 14px; }
+.month-toggle:hover { background: var(--accent-soft); color: var(--accent); }
+.month-dates > .plan-row:first-child { border-top: 1px solid var(--line); }
 .today-row { background: var(--accent-wash); scroll-margin-top: 14px; }
 .date-button, .item {
   display: inline-flex; align-items: center; justify-content: flex-start; min-height: 44px; min-width: 0;
@@ -145,6 +151,10 @@ dialog::backdrop { background: #15132b82; }
   .navigation { position: fixed; z-index: 2; inset: auto 0 0; display: flex; justify-content: space-around; margin: 0; gap: 4px; padding: 5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); background: var(--card); border-top: 1px solid var(--line); }
   .navigation button { flex: 1; justify-content: center; flex-direction: column; gap: 3px; padding: 3px 5px; text-align: center; font-size: .75rem; }
   .navigation .icon { width: 16px; height: 16px; }
+  .quick-links {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    gap: 5px; }
   main { padding: calc(88px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(82px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .banner { padding: 16px; min-height: 118px; margin-bottom: 20px; }
   .banner { position: fixed; top: 0; left: 0; right: 0; z-index: 3;
